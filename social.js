@@ -4777,6 +4777,8 @@
         }
         cs._replyingLock = true;
         cs._replyingStartedAt = Date.now();
+        const chatCtrl = new AbortController();
+        cs._replyAbortCtrl = chatCtrl;
         if (A.currentSubView === 'messages' && activeChatCharId === ch.id) {
           renderMessagesSubView();
         }
@@ -4858,7 +4860,8 @@
               : (x.senderNpcName || A.getEntityById(x.senderCharId)?.name || '群友');
             return { role: x.role === 'user' ? 'user' : 'assistant', content: x.role === 'system' ? `[系统] ${x.content}` : `${spk}：${x.content}` };
           });
-          const gRes = await A.callAI(grpSysPrompt, grpHist, 900, { pxAnim: false, modelOverride: cs.modelOverride || '' });
+          const gRes = await A.callAI(grpSysPrompt, grpHist, 900, { pxAnim: false, modelOverride: cs.modelOverride || '', signal: chatCtrl.signal });
+          if (gRes.aborted) return;
           if (gRes.ok && gRes.text) {
             if (cs.genImgEnabled) {
               const gImgM = gRes.text.match(/\[(?:GEN_IMG|SEND_IMG|DRAW|IMG|生图|图片)[:：]([^\]]+)\]/i);
@@ -5108,7 +5111,8 @@
           : '你们正在短信/消息聊天中，请用自然有真人感的口吻回复；发多条短消息时用 ||| 或空行分隔成独立气泡，认真说长段话时不必硬拆。') + fullDaySchedHint;
         const sys = A.buildCharSystemPrompt(ch, extraHint, recentText, ch.id);
         const hist = buildTimedChatHistory(recent, cs);
-        let res = await A.callAI(sys, hist, 720, { pxAnim: false, modelOverride: cs.modelOverride || '' });
+        let res = await A.callAI(sys, hist, 720, { pxAnim: false, modelOverride: cs.modelOverride || '', signal: chatCtrl.signal });
+        if (res.aborted) return;
         if (res.ok && res.text && typeof A.invokeMcpOrPluginTool === 'function') {
           const toolCalls = [...res.text.matchAll(/\[MCP_CALL:([^\]|]+)(?:\|([^\]]*))?\]/gi)];
           if (toolCalls.length) {
@@ -5124,8 +5128,9 @@
               sys,
               [...hist, { role: 'assistant', content: cleanedRound1 || '（调用工具查询中）' }, { role: 'user', content: `系统工具执行完毕，结果如下：\n${toolResults.join('\n')}\n请结合工具结果自然回复对方（不要再重复输出 [MCP_CALL:...]）。` }],
               760,
-              { pxAnim: false, modelOverride: cs.modelOverride || '' }
+              { pxAnim: false, modelOverride: cs.modelOverride || '', signal: chatCtrl.signal }
             );
+            if (followRes.aborted) return;
             if (followRes.ok && followRes.text) res = followRes;
             else res.text = cleanedRound1;
           }
@@ -5184,6 +5189,7 @@
         } finally {
           cs._replyingLock = false;
           cs._replyingStartedAt = 0;
+          cs._replyAbortCtrl = null;
           delete cs._typingSpeaker;
           delete cs._typingStatus;
           if (A.currentSubView === 'messages' && activeChatCharId === ch.id) {
@@ -5250,6 +5256,37 @@
         rerollBtn.addEventListener('pointerleave', cancelRr);
         rerollBtn.onclick = () => {
           if (rrLong) { rrLong = false; return; }
+          if (cs._replyingLock) {
+            if (cs._replyAbortCtrl) {
+              try { cs._replyAbortCtrl.abort(); } catch (_) {}
+              cs._replyAbortCtrl = null;
+            }
+            cs._replyingLock = false;
+            cs._replyingStartedAt = 0;
+            delete cs._typingSpeaker;
+            delete cs._typingStatus;
+            renderMessagesSubView();
+            return toast('已打断当前生成');
+          }
+          let cutIdx = msgs.length - 1;
+          while (cutIdx >= 0 && (msgs[cutIdx].hiddenFromUser || msgs[cutIdx].role === 'system' || msgs[cutIdx].recalled)) {
+            cutIdx--;
+          }
+          if (cutIdx < 0 || msgs[cutIdx].role !== 'assistant') {
+            return toast('上一条不是 TA 的回复，长按发送键即可让 TA 回复');
+          }
+          let startIdx = cutIdx;
+          while (startIdx > 0) {
+            const prev = msgs[startIdx - 1];
+            if (prev.role === 'assistant' || (prev.role === 'system' && !prev.hiddenFromUser && !prev.recalled && /对方|拍了拍/.test(prev.content || ''))) {
+              startIdx--;
+            } else {
+              break;
+            }
+          }
+          msgs.splice(startIdx, cutIdx - startIdx + 1);
+          A.saveState();
+          renderMessagesSubView();
           sendChat(true);
         };
       }
