@@ -3066,13 +3066,6 @@
     }
   }
 
-  function isCharPhoneLocked(ch) {
-    if (!ch) return false;
-    const cp = A.state.charPhoneData?.[ch.id];
-    if (!cp) return false;
-    return cp.caughtStage === 'notice' || Number(cp.caughtLockedUntil || 0) > Date.now();
-  }
-
   function isCharBusyNow(ch, basePeekChance = 0) {
     if (!ch) return false;
     const now = Date.now();
@@ -4807,7 +4800,7 @@
           const recent = getChatListFor(grp.id).slice(-limit);
           const mutedSet = new Set(grp.mutedMembers || []);
           const adminSet = new Set(grp.groupAdmins || []);
-          const busyChars = charMembers.filter((mc) => !mutedSet.has(mc.id) && (isCharPhoneLocked(mc) || isCharBusyNow(mc, 0)));
+          const busyChars = charMembers.filter((mc) => !mutedSet.has(mc.id) && isCharBusyNow(mc, 0));
           const busySet = new Set(busyChars.map((mc) => mc.id));
           const activeCharMembers = charMembers.filter((mc) => !mutedSet.has(mc.id) && !busySet.has(mc.id));
           if (!activeCharMembers.length && !npcMembers.filter((nc) => !mutedSet.has(nc.id)).length) {
@@ -5070,9 +5063,6 @@
           return;
         }
         if (reason === 'normal' && !aiOnly) {
-          if (isCharPhoneLocked(ch)) {
-            return toast(`${ch.name} 刚把手机锁上，暂时没有消息回复`);
-          }
           const hasPendingBusyTask = Array.isArray(A.state.scheduledTasks) && A.state.scheduledTasks.some((t) => t && t.charId === ch.id && t.status === 'pending' && Number(t.dueAt) > Date.now());
           const moodBusy = /忙|开会|上课|开车|洗澡|工作|加班|睡觉|休息中/.test(String(ch.moodState || '')) || A.isCharBusyAway(ch, 0.25);
           if (hasPendingBusyTask || moodBusy) {
@@ -5946,7 +5936,7 @@
       ? mountedMomentNpcs
       : (A.state.npcs || []).filter((n) => n && n.addedToContacts && !n.contactDeleted);
     const contacts = [
-      ...charsAll.filter((c) => c && !c.contactDeleted && !c.blockedChat && !c.blockedByCharChat && !isCharPhoneLocked(c)),
+      ...charsAll.filter((c) => c && !c.contactDeleted && !c.blockedChat && !c.blockedByCharChat),
       ...npcContacts
     ];
     const strainedChars = charsAll.filter((c) => c && !c.contactDeleted && (c.blockedChat || c.blockedByCharChat));
@@ -6814,7 +6804,7 @@
       if (!opts.silent) toast('请先配置 API');
       return false;
     }
-    if (targetChar && (isCharPhoneLocked(targetChar) || isCharBusyNow(targetChar, 0))) {
+    if (targetChar && isCharBusyNow(targetChar, 0)) {
       if (!opts.silent) toast(`${targetChar.name} 正在忙，暂未发动态`);
       return false;
     }
@@ -7609,7 +7599,7 @@
         renderCommunitySubView();
         const peer = getInsAccountInfo(insActiveDmId);
         if (peer?.charObj && !peer.charObj.blockedIns) {
-          if (isCharPhoneLocked(peer.charObj) || isCharBusyNow(peer.charObj, 0)) {
+          if (isCharBusyNow(peer.charObj, 0)) {
             return toast(`${peer.charObj.name} 正在忙，暂未看消息`);
           }
           const ctrl = A.toggleAiTask('ins_dm');
@@ -8180,7 +8170,7 @@
           replyToText: draft?.text || undefined
         };
         A.state.smsMessages.unshift(sentItem);
-        if (isCharPhoneLocked(ch) || isCharBusyNow(ch, 0)) {
+        if (isCharBusyNow(ch, 0)) {
           A.saveState();
           renderSmsAppSubView();
           return toast(`${ch.name} 正在忙，暂未回短信`);
@@ -9615,7 +9605,7 @@
       const triggerAiReply = async (userText = '') => {
         const targetChar = peer || A.getActiveChar() || chars[0];
         if (!targetChar) return toast('请先创建角色');
-        if (isCharPhoneLocked(targetChar) || isCharBusyNow(targetChar, 0)) {
+        if (isCharBusyNow(targetChar, 0)) {
           return toast(`${targetChar.name} 正在忙，暂未看消息`);
         }
         if (!A.state.api?.url || !A.state.api?.key) return toast('请先配置 API');
@@ -10451,7 +10441,6 @@
   }
 
   async function sendAutoMessageForChat(ch, cs, list, promptHint, maxTok = 420) {
-    if (isCharPhoneLocked(ch)) return;
     let trailingAuto = 0;
     for (let i = list.length - 1; i >= 0; i--) {
       const m = list[i];
@@ -10512,7 +10501,6 @@
         for (const t of dueList) {
           const ch = A.getChar(t.charId);
           if (!ch || ch.blockedChat || ch.contactDeleted || ch.blockedByCharChat) { t.status = 'cancelled'; schedChanged = true; continue; }
-          if (isCharPhoneLocked(ch)) continue;
           if (!t.rescheduledByIncident && Math.random() < 0.35) {
             t.rescheduledByIncident = true;
             t.dueAt = now + (12 + Math.floor(Math.random() * 24)) * 60000;
@@ -10585,7 +10573,7 @@
       }
       if (!A.state.api?.url || !A.state.api?.key) return;
       for (const ch of (A.state.chars || [])) {
-        if (!ch || ch.blockedChat || ch.contactDeleted || ch.blockedByCharChat || isCharPhoneLocked(ch)) continue;
+        if (!ch || ch.blockedChat || ch.contactDeleted || ch.blockedByCharChat) continue;
         const cs = getChatSettingsFor(ch.id);
         if (!cs.autoMessage) continue;
         const intVal = Number(cs.autoMsgInterval ?? '30');
@@ -10678,7 +10666,7 @@
         }
       }
       const hasFullDayChar = (A.state.chars || []).some((c) => {
-        if (!c || c.blockedChat || c.contactDeleted || c.blockedByCharChat || isCharPhoneLocked(c)) return false;
+        if (!c || c.blockedChat || c.contactDeleted || c.blockedByCharChat) return false;
         const ccs = getChatSettingsFor(c.id);
         return !!(ccs.autoMessage && Number(ccs.autoMsgInterval ?? '30') === -1);
       });
@@ -11026,7 +11014,7 @@
     const k = String(kw || '').trim();
     if (!k || Math.random() > prob) return;
     if (!A.state.api?.url || !A.state.api?.key) return;
-    const chars = (A.state.chars || []).filter((c) => !c.contactDeleted && !c.blockedChat && !isCharPhoneLocked(c) && !isCharBusyNow(c, 0));
+    const chars = (A.state.chars || []).filter((c) => !c.contactDeleted && !c.blockedChat && !isCharBusyNow(c, 0));
     if (!chars.length) return;
     if (!A.state.netSearchComments || typeof A.state.netSearchComments !== 'object') A.state.netSearchComments = {};
     const cmtsMap = A.state.netSearchComments;
