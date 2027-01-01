@@ -870,7 +870,7 @@ html.anim-ready .pulldown-backdrop { transition: opacity 0.32s ease, visibility 
 .nethub-forum-acts button.is-on { border-color: #e05275; color: #e05275; font-weight: 700; }
 .bbs-thread-detail { display: flex; flex-direction: column; gap: 6px; }
 .bbs-thread-head { border: 1px solid var(--line-2); border-top: 2px solid #b4232c; background: var(--card); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
-.bbs-floor-stream { display: flex; flex-direction: column; gap: 5px; max-height: calc(100vh - 385px); overflow-y: auto; padding-right: 1px; scrollbar-width: thin; }
+.bbs-floor-stream { display: flex; flex-direction: column; gap: 5px; max-height: calc(100vh - 280px); overflow-y: auto; padding-right: 1px; scrollbar-width: thin; }
 .bbs-floor-card { border: 1px solid var(--line-2); background: var(--card); padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
 .bbs-floor-card.is-op { border-left: 3px solid #b4232c; }
 .bbs-floor-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 10px; color: var(--ink-3); font-family: ui-monospace, monospace; border-bottom: 1px dotted var(--line); padding-bottom: 2px; }
