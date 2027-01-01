@@ -2178,9 +2178,10 @@ html[data-theme="white"] .send-pink { background: #ececef; border-color: rgba(0,
 .cm-bubble.is-feed-card { width: 224px; max-width: 100%; padding: 10px 11px 8px; border-radius: 12px; }
 .cm-bubble.is-struct-card { padding: 0; background: transparent !important; border: none !important; box-shadow: none !important; }
 .cm-bubble.is-typing-bubble { color: var(--ink-3); font-size: 12px; cursor: default; display: inline-flex; align-items: baseline; }
-.typing-dots { display: inline-flex; margin-left: 1px; }
+.typing-dots { display: inline-flex; margin-left: 1px; gap: 1px; }
 .typing-dots i { font-style: normal; display: inline-block; animation: typingDotBounce 1.2s ease-in-out infinite; }
-.typing-dots i:nth-child(2) { animation-delay: 0.22s; }
+.typing-dots i:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes typingDotBounce {
   0%, 100% { transform: translateY(0); }
   20% { transform: translateY(-3px); }
