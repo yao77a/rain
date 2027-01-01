@@ -1,0 +1,63 @@
+/* 2th Forum BBS Theme */
+.nethub-forum-post {
+    padding: 10px;
+    border-radius: 0;
+    background: #f0f0f0;
+    border: 1px solid #999;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: "MS PGothic", sans-serif;
+}
+
+.nethub-forum-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 11px;
+    color: #333;
+    background: #e0e0e0;
+    padding: 2px 5px;
+}
+
+.nethub-forum-post .post-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #a00;
+    margin-top: 2px;
+}
+
+.nethub-forum-post .post-body {
+    font-size: 12px;
+    line-height: 1.4;
+    color: #000;
+    padding: 5px 0;
+}
+
+.nethub-forum-acts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+    border-top: 1px solid #ccc;
+    font-size: 11px;
+    color: #333;
+}
+
+.nethub-forum-acts button {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border: none;
+    background: transparent;
+    color: #00f;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 11px;
+}
+
+.nethub-forum-acts button:hover {
+    color: #f00;
+}
