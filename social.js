@@ -10399,7 +10399,14 @@
         const offAllForChar = (A.state.offlineScenes || []).filter((s) => !s.charId || s.charId === ch.id);
         const offCtxCount = Math.max(8, Math.min(20, (getChatSettingsFor(ch.id)?.ctxLimit || 12)));
         const ctx = offAllForChar.slice(-offCtxCount).map((x) => `${x.speaker}: ${x.content}`).join('\n');
-        const sys = A.buildCharSystemPrompt(ch, '你们正在线下真实见面相处，请描写细腻的环境、动作神态与对话（120-240字），动作神态可用括号包裹，台词可用引号包裹。', ctx, ch.id, { skipChatProtocol: true });
+        const shopPins = (A.state.mapPins || []).filter((p) => p && (p.kind === 'shop' || (Array.isArray(p.goods) && p.goods.length)));
+        const shopHint = shopPins.length
+          ? `\n【当前城市消费区与货架商品（自然可见，无需刻意播报）】\n${shopPins.slice(0, 6).map((p) => {
+              const goodsList = (p.goods || []).slice(0, 8).map((g) => `${g.title || g.name || '商品'}(¥${g.price ?? 0})`).join('、');
+              return `- ${p.name || '消费点'}${p.detail ? `（${p.detail}）` : ''}：${goodsList || '暂无商品'}`;
+            }).join('\n')}`
+          : '';
+        const sys = A.buildCharSystemPrompt(ch, `你们正在线下真实见面相处，请描写细腻的环境、动作神态与对话（120-240字），动作神态可用括号包裹，台词可用引号包裹。${shopHint}`, ctx, ch.id, { skipChatProtocol: true });
         const res = await A.callAI(sys, [{ role: 'user', content: ctx || '请描写此刻与对方线下相见的场景开端。' }], 420, { signal: ctrl.signal });
         if (res.aborted) return;
         if (res.ok && res.text) {
