@@ -4435,8 +4435,9 @@
         const grpBadge = isGrpChat ? getGroupMemberLevelBadgeHtml(grp, speakerKey) : '';
         const isFresh = m.id === lastMsgId && Number(m.ts) >= freshCutoff;
         return `${divHtml}
-          <div class="chat-msg ${m.role === 'user' ? 'is-user' : ''} ${isFresh ? 'is-fresh-msg' : ''}">
-            <div class="cm-av ${speakerObj?.avatarFrame ? 'has-frame' : ''}">${chatAvatarWithFrameHtml(speakerObj)}</div>
+          <div class="chat-msg ${m.role === 'user' ? 'is-user' : ''} ${isFresh ? 'is-fresh-msg' : ''} ${chatMultiSelect ? 'is-multi' : ''} ${selectedMsgIds.has(m.id) ? 'is-selected' : ''}" ${chatMultiSelect ? `data-msel="${escapeAttr(m.id)}"` : ''}>
+            ${chatMultiSelect ? `<input type="checkbox" class="msel-chk" ${selectedMsgIds.has(m.id) ? 'checked' : ''} aria-label="选择消息" style="flex:none;align-self:center;width:16px;height:16px;accent-color:var(--accent);margin-right:2px;pointer-events:none;">` : ''}
+            <div class="cm-av ${speakerObj?.avatarFrame ? 'has-frame' : ''}" ${!chatMultiSelect && m.role === 'assistant' ? `data-pat-target="${escapeAttr(speakerName || ch.name)}"` : ''}>${chatAvatarWithFrameHtml(speakerObj)}</div>
             <div class="cm-col">
               <div class="cm-meta">${isGrpChat ? `${escapeHtml(speakerName)}${grpBadge} · ` : ''}${escapeHtml(m.time || '')}</div>
               ${m.role === 'assistant' && m.thinking ? `<button type="button" data-think-mid="${m.id}" style="align-self:flex-start;border:none;background:transparent;padding:0 0 2px;margin:0;font-size:10px;line-height:1.2;color:var(--ink-3);opacity:.72;cursor:pointer;letter-spacing:.3px;">碎碎念</button>` : ''}
@@ -4476,7 +4477,12 @@
         ? `<div class="chat-reply-bar" id="chatReplyBar"><span>引用 ${escapeHtml(cs._replyQuote.sender || '对方')}：${escapeHtml(cs._replyQuote.text)}</span><button type="button" id="chatReplyCancelBtn">×</button></div>`
         : '';
 
-      svFooter.innerHTML = `
+      svFooter.innerHTML = chatMultiSelect ? `
+        <div class="chat-composer" style="justify-content:space-between;">
+          <button class="btn" id="wxMultiCancelBtn" type="button">取消 (${selectedMsgIds.size})</button>
+          <button class="btn danger" id="wxMultiDelBtn" type="button">批量删除 (${selectedMsgIds.size})</button>
+        </div>
+      ` : `
         ${quoteBarHtml}
         <div class="chat-composer">
           <button class="cc-round-btn" id="wxRerollBtn" type="button" title="重新生成">
@@ -4504,7 +4510,31 @@
         };
       }
 
-      $('#wxPlusToggleBtn').onclick = () => openChatDrawer(ch, 'main');
+      if (chatMultiSelect) {
+        if ($('#wxMultiCancelBtn')) {
+          $('#wxMultiCancelBtn').onclick = () => {
+            chatMultiSelect = false;
+            selectedMsgIds.clear();
+            renderMessagesSubView();
+          };
+        }
+        if ($('#wxMultiDelBtn')) {
+          $('#wxMultiDelBtn').onclick = () => {
+            if (!selectedMsgIds.size) return toast('请先点击选择要删除的消息');
+            const cnt = selectedMsgIds.size;
+            askConfirm(`确定删除选中的 ${cnt} 条消息吗？`, () => {
+              A.state.chats[ch.id] = msgs.filter((x) => !selectedMsgIds.has(x.id));
+              selectedMsgIds.clear();
+              chatMultiSelect = false;
+              A.saveState();
+              renderMessagesSubView();
+              toast(`已删除 ${cnt} 条消息`);
+            }, '批量删除');
+          };
+        }
+      }
+
+      if ($('#wxPlusToggleBtn')) $('#wxPlusToggleBtn').onclick = () => openChatDrawer(ch, 'main');
       if ($('#wxChatMicBtn')) {
         let chatRec = null;
         let mediaRec = null;
@@ -4650,6 +4680,28 @@
         if (m) openMsgActions(ch, cs, m, msgs);
       });
       streamEl.onclick = (e) => {
+        if (chatMultiSelect) {
+          const row = e.target.closest('[data-msel]');
+          if (row) {
+            const sid = row.dataset.msel;
+            if (selectedMsgIds.has(sid)) selectedMsgIds.delete(sid);
+            else selectedMsgIds.add(sid);
+            renderMessagesSubView();
+          }
+          return;
+        }
+        const patAv = e.target.closest('[data-pat-target]');
+        if (patAv) {
+          e.stopPropagation();
+          const targetNm = patAv.dataset.patTarget || ch.name;
+          const myNm = (isGrpChat && grp.myGroupNick) ? grp.myGroupNick : (u?.name || '我');
+          const rawPat = String(cs.patText || '拍了拍对方').replace(/\{\{char\}\}/g, targetNm);
+          const patMsg = rawPat.includes(targetNm) ? `${myNm} ${rawPat}` : `${myNm} ${rawPat.replace(/对方/g, targetNm)}`;
+          msgs.push({ id: uid('m'), role: 'system', type: 'system', content: patMsg, time: nowHM(), ts: Date.now() });
+          A.saveState();
+          renderMessagesSubView();
+          return;
+        }
         if (streamLongFired) { streamLongFired = false; return; }
         const thinkBtn = e.target.closest('[data-think-mid]');
         if (thinkBtn) {
@@ -5199,37 +5251,39 @@
       };
 
       const sendBtn = $('#wxSendBtn');
-      let sendPressTimer = null;
-      let sendLongFired = false;
-      const startSendPress = (e) => {
-        if (e && e.button !== undefined && e.button !== 0) return;
-        if (sendPressTimer) return;
-        sendLongFired = false;
-        sendPressTimer = setTimeout(() => {
-          sendPressTimer = null;
-          sendLongFired = true;
-          sendChat(false, 'normal', true);
-        }, 460);
-      };
-      const cancelSendPress = () => {
-        if (sendPressTimer) {
-          clearTimeout(sendPressTimer);
-          sendPressTimer = null;
-        }
-      };
-      sendBtn.addEventListener('pointerdown', startSendPress);
-      sendBtn.addEventListener('touchstart', startSendPress, { passive: true });
-      sendBtn.addEventListener('pointerup', cancelSendPress);
-      sendBtn.addEventListener('touchend', cancelSendPress);
-      sendBtn.addEventListener('pointerleave', cancelSendPress);
-      sendBtn.addEventListener('pointercancel', cancelSendPress);
-      sendBtn.addEventListener('touchcancel', cancelSendPress);
-      sendBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-      sendBtn.onclick = () => {
-        if (sendLongFired) { sendLongFired = false; return; }
-        sendChat(false);
-      };
-      $('#wxMsgInput').onkeydown = (e) => { if (e.key === 'Enter') sendChat(false); };
+      if (sendBtn) {
+        let sendPressTimer = null;
+        let sendLongFired = false;
+        const startSendPress = (e) => {
+          if (e && e.button !== undefined && e.button !== 0) return;
+          if (sendPressTimer) return;
+          sendLongFired = false;
+          sendPressTimer = setTimeout(() => {
+            sendPressTimer = null;
+            sendLongFired = true;
+            sendChat(false, 'normal', true);
+          }, 460);
+        };
+        const cancelSendPress = () => {
+          if (sendPressTimer) {
+            clearTimeout(sendPressTimer);
+            sendPressTimer = null;
+          }
+        };
+        sendBtn.addEventListener('pointerdown', startSendPress);
+        sendBtn.addEventListener('touchstart', startSendPress, { passive: true });
+        sendBtn.addEventListener('pointerup', cancelSendPress);
+        sendBtn.addEventListener('touchend', cancelSendPress);
+        sendBtn.addEventListener('pointerleave', cancelSendPress);
+        sendBtn.addEventListener('pointercancel', cancelSendPress);
+        sendBtn.addEventListener('touchcancel', cancelSendPress);
+        sendBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+        sendBtn.onclick = () => {
+          if (sendLongFired) { sendLongFired = false; return; }
+          sendChat(false);
+        };
+      }
+      if ($('#wxMsgInput')) $('#wxMsgInput').onkeydown = (e) => { if (e.key === 'Enter') sendChat(false); };
       const rerollBtn = $('#wxRerollBtn');
       if (rerollBtn) {
         let rrTimer = null;
