@@ -3182,7 +3182,7 @@
       if (!Array.isArray(A.state.schedules)) A.state.schedules = [];
       const dd = new Date(dueAt);
       const hm = `${String(dd.getHours()).padStart(2, '0')}:${String(dd.getMinutes()).padStart(2, '0')}`;
-      A.state.schedules.unshift({ id: uid('sch'), batchId, charId: ch.id, date: dateISO(dd), time: hm, title, note: `约定：${presetBody.slice(0, 36)}`, done: false });
+      A.state.schedules.unshift({ id: uid('sch'), batchId, charId: ch.id, date: dateISO(dd), time: hm, title, note: `对话新增：${presetBody.slice(0, 36)}`, fromChat: true, done: false });
       text = text.replace(/\[SCHEDULE_EVENT:[^\]]+\]/gi, '').trim();
     }
     const nextM = text.match(/\[NEXT_AUTO:(\d+)\]/i);
@@ -5099,9 +5099,13 @@
         }
         const recent = getChatListFor(ch.id).slice(-limit);
         const recentText = recent.slice(-6).map((x) => x.content).join('\n');
-        const extraHint = reason === 'auto'
+        const isFullDayMode = !!(cs.autoMessage && Number(cs.autoMsgInterval) === -1);
+        const fullDaySchedHint = isFullDayMode
+          ? ' 如果聊天中临时起意、约好新事或需要记下新安排，可自主附带 [SCHEDULE_EVENT:时间表达|事情标题|到点回来接话内容|msg或call] 插入日程；没有需要就跳过。'
+          : '';
+        const extraHint = (reason === 'auto'
           ? '现在是你主动找对方发消息的时间点，请自然开个小话题、分享近况、粘人撒娇或关心对方；多条短消息用 ||| 或空行分隔成独立气泡。'
-          : '你们正在短信/消息聊天中，请用自然有真人感的口吻回复；发多条短消息时用 ||| 或空行分隔成独立气泡，认真说长段话时不必硬拆。';
+          : '你们正在短信/消息聊天中，请用自然有真人感的口吻回复；发多条短消息时用 ||| 或空行分隔成独立气泡，认真说长段话时不必硬拆。') + fullDaySchedHint;
         const sys = A.buildCharSystemPrompt(ch, extraHint, recentText, ch.id);
         const hist = buildTimedChatHistory(recent, cs);
         let res = await A.callAI(sys, hist, 720, { pxAnim: false, modelOverride: cs.modelOverride || '' });
