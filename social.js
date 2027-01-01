@@ -3348,22 +3348,22 @@
       text = text.replace(/\[CALLME:[^\]]*\]/gi, '').trim();
       setTimeout(() => { if (!ch.blockedPhone && !ch.blockedByCharPhone) openChatVoiceCallModal(ch); }, 700);
     }
-    const voiceM = text.match(/\[VOICEMSG:([^\]]+)\]/i);
+    const voiceM = text.match(/\[(?:VOICEMSG|VOICE|语音消息|语音)[:：]([^\]]+)\]/i);
     if (voiceM) {
       const vTxt = voiceM[1].trim();
       msgs.push({ id: uid('m'), role: 'assistant', type: 'voicemsg', content: vTxt, time: nowHM(), ts: Date.now() });
       if (cs?.voiceChat) speakCharVoice(ch, vTxt);
-      text = text.replace(/\[VOICEMSG:[^\]]+\]/gi, '').trim();
+      text = text.replace(/\[(?:VOICEMSG|VOICE|语音消息|语音)[:：][^\]]+\]/gi, '').trim();
     }
-    const genImgM = text.match(/\[(?:GEN_IMG|SEND_IMG|DRAW):([^\]]+)\]/i);
+    const genImgM = text.match(/\[(?:GEN_IMG|SEND_IMG|DRAW|IMG|生图|图片)[:：]([^\]]+)\]/i);
     if (genImgM) {
       const imgPrompt = genImgM[1].trim();
       if (cs?.genImgEnabled && imgPrompt) {
         generateChatMoodImage(ch, cs, imgPrompt, msgs);
       }
-      text = text.replace(/\[(?:GEN_IMG|SEND_IMG|DRAW):[^\]]+\]/gi, '').trim();
+      text = text.replace(/\[(?:GEN_IMG|SEND_IMG|DRAW|IMG|生图|图片)[:：][^\]]+\]/gi, '').trim();
     }
-    const stkM = text.match(/\[STICKER:([^\]]+)\]/i);
+    const stkM = text.match(/\[(?:STICKER|表情包|表情)[:：]([^\]]+)\]/i);
     if (stkM) {
       const stkKw = stkM[1].trim();
       if (cs?.shareStickers !== false) {
@@ -3373,7 +3373,7 @@
           msgs.push({ id: uid('m'), role: 'assistant', type: 'sticker', stickerImage: matchedStk.image || '', stickerName: matchedStk.desc || stkKw, content: `[STICKER:${matchedStk.desc || stkKw}]`, time: nowHM(), ts: Date.now() });
         }
       }
-      text = text.replace(/\[STICKER:[^\]]+\]/gi, '').trim();
+      text = text.replace(/\[(?:STICKER|表情包|表情)[:：][^\]]+\]/gi, '').trim();
     }
     const patM = text.match(/\[PAT[:：]([^\]]+)\]/i) || text.match(/\[PAT\]/i);
     if (patM) {
@@ -4756,7 +4756,7 @@
         if (isGrpChat && grp.userKicked) {
           return toast('你已被移出该群聊，无法发送消息');
         }
-        const needAiReply = aiOnly || forceReply || isGrpChat || isLiveRealtime;
+        const needAiReply = aiOnly || forceReply || isLiveRealtime;
         if (needAiReply && cs._replyingLock && (Date.now() - Number(cs._replyingStartedAt || 0)) < 90000) {
           return;
         }
@@ -4780,7 +4780,7 @@
             A.saveState();
             renderMessagesSubView();
           }
-          if (!forceReply && !isGrpChat && !isLiveRealtime) return;
+          if (!forceReply && !isLiveRealtime) return;
         }
         cs._replyingLock = true;
         cs._replyingStartedAt = Date.now();
@@ -4868,11 +4868,11 @@
           const gRes = await A.callAI(grpSysPrompt, grpHist, 900, { pxAnim: false, modelOverride: cs.modelOverride || '' });
           if (gRes.ok && gRes.text) {
             if (cs.genImgEnabled) {
-              const gImgM = gRes.text.match(/\[(?:GEN_IMG|SEND_IMG|DRAW):([^\]]+)\]/i);
+              const gImgM = gRes.text.match(/\[(?:GEN_IMG|SEND_IMG|DRAW|IMG|生图|图片)[:：]([^\]]+)\]/i);
               if (gImgM) generateChatMoodImage({ id: grp.id, name: grp.groupName || '群聊' }, cs, gImgM[1].trim(), getChatListFor(grp.id));
             }
             const rawLines = gRes.text
-              .replace(/\[(?:GEN_IMG|SEND_IMG|DRAW):[^\]]+\]/gi, '')
+              .replace(/\[(?:GEN_IMG|SEND_IMG|DRAW|IMG|生图|图片)[:：][^\]]+\]/gi, '')
               .replace(/(\[(?:GROUP_SYS|GROUP_RP|GROUP_MUTE|GROUP_UNMUTE|GROUP_TAG|GROUP_KICK_USER|GROUP_KICK_MEMBER|GROUP_LEAVE):[^\]]+\]|\[GROUP_KICK_USER\])/gi, (m) => `\n\n${m}\n\n`)
               .split(/\|\|\|+|\r?\n+/)
               .map((s) => s.trim())
@@ -5008,7 +5008,7 @@
                     else senderNpcName = fallbackSpk.name;
                   }
                 }
-                const stkM = msgBody.match(/^\[STICKER:([^\]]+)\]$/i);
+                const stkM = msgBody.match(/^\[(?:STICKER|表情包|表情)[:：]([^\]]+)\]$/i);
                 if (stkM && cs?.shareStickers !== false) {
                   const stkKw = stkM[1].trim();
                   const allStks = Array.isArray(A.state.stickers) ? A.state.stickers : [];
@@ -5018,10 +5018,37 @@
                   } else {
                     list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'text', content: msgBody, time: nowHM(), ts: Date.now() });
                   }
+                const voiceM = msgBody.match(/\[(?:VOICEMSG|VOICE|语音消息|语音)[:：]([^\]]+)\]/i);
+                if (voiceM) {
+                  const vTxt = voiceM[1].trim();
+                  msgBody = msgBody.replace(/\[(?:VOICEMSG|VOICE|语音消息|语音)[:：][^\]]+\]/gi, '').trim();
+                  if (msgBody) {
+                    list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'text', content: msgBody, time: nowHM(), ts: Date.now() });
+                  }
+                  if (vTxt) {
+                    list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'voicemsg', content: vTxt, time: nowHM(), ts: Date.now() });
+                  }
                 } else {
+                  const stkM = msgBody.match(/\[(?:STICKER|表情包|表情)[:：]([^\]]+)\]/i);
+                  if (stkM) {
+                    const stkKw = stkM[1].trim();
+                    msgBody = msgBody.replace(/\[(?:STICKER|表情包|表情)[:：][^\]]+\]/gi, '').trim();
+                    if (msgBody) {
+                      list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'text', content: msgBody, time: nowHM(), ts: Date.now() });
+                    }
+                    if (cs?.shareStickers !== false) {
+                      const allStks = Array.isArray(A.state.stickers) ? A.state.stickers : [];
+                      const matchedStk = allStks.find((s) => `${s.desc || ''} ${s.moodTags || ''} ${s.surface || ''}`.toLowerCase().includes(stkKw.toLowerCase())) || allStks[0];
+                      if (matchedStk) {
+                        list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'sticker', stickerImage: matchedStk.image || '', stickerName: matchedStk.desc || stkKw, content: `[STICKER:${matchedStk.desc || stkKw}]`, time: nowHM(), ts: Date.now() });
+                      }
+                    }
+                    continue;
+                  }
                   list.push({ id: uid('m'), role: 'assistant', senderCharId, senderNpcName, type: 'text', content: msgBody, time: nowHM(), ts: Date.now() });
                 }
               }
+            }
               if (si < rawLines.length - 1 && list.length > beforeLen && A.currentSubView === 'messages' && activeChatCharId === grp.id) {
                 delete cs._typingSpeaker;
                 delete cs._typingStatus;
