@@ -1096,7 +1096,12 @@
     $$('[data-cotuse]', $('#svBody')).forEach((b) => {
       b.onclick = () => {
         const sl = (A.state.cotSlots || []).find((x) => x.id === b.dataset.cotuse);
-        if (sl) { $('#spCotInput').value = sl.content; toast('已填入槽位内容'); }
+        if (sl) {
+          $('#spCotInput').value = sl.content;
+          A.state.cotPrompt = String(sl.content || '').trim();
+          A.saveState();
+          toast(A.state.cotEnabled ? '已应用并保存 CoT' : '已填入并保存（请记得开启上方 CoT 开关）');
+        }
       };
     });
     $$('[data-cotdel]', $('#svBody')).forEach((b) => {
