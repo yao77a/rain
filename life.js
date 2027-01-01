@@ -262,12 +262,7 @@
       const modalCard = $('#ovoModal .modal-card');
       if (modalCard) modalCard.onclick = null;
       openModal(`
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-          <h3 style="margin:0;">编辑地点</h3>
-          <button type="button" class="bare-icon-act" id="mzRelocatePinBtn" title="更换地址定位" aria-label="更换地址定位" style="padding:2px;">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>
-          </button>
-        </div>
+        <h3 style="margin-bottom:8px;">编辑地点</h3>
         <div class="field">
           <label>所属区域</label>
           <select id="mapPinZoneSel">
@@ -281,12 +276,6 @@
           <button type="button" class="btn accent" id="saveMapPinEditBtn">保存</button>
         </div>
       `);
-      $('#mzRelocatePinBtn').onclick = () => {
-        relocatePinId = pin.id;
-        closeModal();
-        renderMapSubView();
-        toast(`已选中更换「${pin.name}」位置，请点击地图新位置或拖动标记`);
-      };
       $('#mzDelPinBtn').onclick = () => {
         A.state.mapCities[city] = pins.filter((x) => x.id !== pin.id);
         A.state.mapPins = A.state.mapCities[city];
@@ -776,6 +765,20 @@
       el.onclick = () => {
         const p = pins.find((x) => x.id === el.dataset.focuspin);
         if (!p) return;
+        const draggingId = window._draggingMapPinId;
+        if (draggingId && draggingId !== p.id && Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+          const dragPin = pins.find((x) => x.id === draggingId);
+          if (dragPin) {
+            dragPin.lat = +(p.lat + (Math.random() - 0.5) * 0.0008).toFixed(6);
+            dragPin.lng = +(p.lng + (Math.random() - 0.5) * 0.0008).toFixed(6);
+            window._draggingMapPinId = null;
+            A.saveState();
+            if (window._bbLeafletMap) window._bbLeafletMap.flyTo([dragPin.lat, dragPin.lng], 15, { duration: 0.45 });
+            renderMapSubView();
+            toast(`已将「${dragPin.name}」快速移动到「${p.name}」附近`);
+            return;
+          }
+        }
         if (pickRelocateMode || relocatePinId) {
           pickRelocateMode = false;
           relocatePinId = p.id;
@@ -876,6 +879,7 @@
           iconAnchor: [0, 0]
         });
         const mk = L.marker([p.lat, p.lng], { icon: pIcon, draggable: true }).addTo(lmap);
+        mk.on('dragstart', () => { window._draggingMapPinId = p.id; });
         mk.on('click', () => {
           if (pickRelocateMode || relocatePinId) {
             pickRelocateMode = false;
@@ -887,6 +891,7 @@
           openPinActionModal(p);
         });
         mk.on('dragend', () => {
+          setTimeout(() => { window._draggingMapPinId = null; }, 120);
           const pos = mk.getLatLng();
           p.lat = +Number(pos.lat).toFixed(6);
           p.lng = +Number(pos.lng).toFixed(6);
@@ -896,6 +901,7 @@
       });
 
       lmap.on('click', (ev) => {
+        if (window._draggingMapPinId) return;
         if (ev.originalEvent?.target?.closest('.leaflet-marker-icon, .leaflet-custom-pin')) return;
         openAddOrRelocateModal(ev.latlng, null);
       });
