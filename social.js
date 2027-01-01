@@ -4192,6 +4192,8 @@
   }
 
   let msgBottomTab = 'contacts';
+  let chatMultiSelect = false;
+  const selectedMsgIds = new Set();
 
   function renderMessagesSubView(opts = {}) {
     if (opts.charId !== undefined) activeChatCharId = opts.charId;
@@ -5482,11 +5484,12 @@
     }
 
     svBody.classList.remove('chat-mode');
-    if (svTopbar) svTopbar.style.display = 'none';
+    if (svTopbar) svTopbar.style.setProperty('display', 'none', 'important');
     if (svTitleAv) { svTitleAv.hidden = true; svTitleAv.innerHTML = ''; }
     $('#svTitleMain').textContent = '';
     $('#svTitleSub').textContent = '';
     $('#svRightActions').innerHTML = '';
+    if (typeof A.syncTopBackVisibility === 'function') A.syncTopBackVisibility();
 
     svFooter.innerHTML = `
       <div class="msg-glass-dock-wrap">
