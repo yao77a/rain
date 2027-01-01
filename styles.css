@@ -841,7 +841,7 @@ html.anim-ready .pulldown-backdrop { transition: opacity 0.32s ease, visibility 
 .bbs-rule-cell { border: 1px solid var(--line-2); background: var(--card); padding: 4px 6px; display: flex; align-items: center; gap: 5px; font-size: 9.5px; color: var(--ink-2); }
 .bbs-rule-cell strong { display: block; font-size: 10.5px; color: var(--ink); line-height: 1.1; }
 .bbs-rule-cell span { display: block; font-size: 9px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bbs-thread-stream { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; padding-right: 1px; scrollbar-width: thin; }
+.bbs-thread-stream { display: flex; flex-direction: column; gap: 7px; max-height: calc(100vh - 460px); overflow-y: auto; padding-right: 1px; padding-bottom: 10px; scrollbar-width: thin; }
 .nethub-forum-post { padding: 7px 9px; border-radius: 0; background: var(--card); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); box-shadow: 2px 2px 0 color-mix(in srgb, var(--line-2) 65%, transparent); display: flex; flex-direction: column; gap: 4px; }
 .nethub-forum-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 10px; color: var(--ink-3); background: var(--card-2); border-bottom: 1px dotted var(--line-2); padding: 3px 5px; margin: -7px -9px 2px; font-family: ui-monospace, "PingFang SC", monospace; }
 .bbs-post-no { font-weight: 800; color: var(--ink); }
