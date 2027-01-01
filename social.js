@@ -4468,7 +4468,7 @@
           <div class="cm-av ${typingSpeakerObj?.avatarFrame ? 'has-frame' : ''}">${chatAvatarWithFrameHtml(typingSpeakerObj)}</div>
           <div class="cm-col">
             ${isGrpChat ? `<div class="cm-meta">${escapeHtml(typingSpeakerObj?.name || '群友')}</div>` : ''}
-            <div class="cm-bubble is-typing-bubble">${escapeHtml(typingStatusText)}<span class="typing-dots"><i>…</i><i>…</i></span></div>
+            <div class="cm-bubble is-typing-bubble">${escapeHtml(typingStatusText)}<span class="typing-dots"><i>.</i><i>.</i><i>.</i></span></div>
           </div>
         </div>
       ` : '';
