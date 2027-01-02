@@ -6113,11 +6113,11 @@
   function randomPastMomentTime() {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const startOfYesterday = startOfToday - 86400000;
-    const ts = startOfYesterday + Math.floor(Math.random() * Math.max(60000, Date.now() - startOfYesterday));
+    const spanMs = Math.max(60000, Date.now() - startOfToday);
+    const ts = startOfToday + Math.floor(Math.random() * spanMs);
     const d = new Date(ts);
     const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return ts >= startOfToday ? `今天 ${hm}` : `昨天 ${hm}`;
+    return `今天 ${hm}`;
   }
 
   function rollMomentCommentCap() {
@@ -6302,8 +6302,20 @@
       let firstNewVisible = null;
       let newMyCommentInfo = null;
 
-      postsArr.slice(0, targetCount).forEach((item, idx) => {
-        if (!item || !String(item.text || '').trim()) return;
+      const nowMs = Date.now();
+      const startOfToday = new Date(new Date(nowMs).getFullYear(), new Date(nowMs).getMonth(), new Date(nowMs).getDate()).getTime();
+      const postList = postsArr.slice(0, targetCount).filter((it) => it && String(it.text || '').trim());
+      const spanMs = Math.max(60000, nowMs - startOfToday);
+      const stepMs = spanMs / Math.max(1, postList.length);
+      const slotTimes = postList.map((_, idx) => {
+        const slotEnd = nowMs - idx * stepMs;
+        const slotStart = Math.max(startOfToday, nowMs - (idx + 1) * stepMs);
+        const ts = Math.round(slotStart + Math.random() * Math.max(1000, slotEnd - slotStart));
+        const d = new Date(ts);
+        return `今天 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }).reverse();
+
+      postList.forEach((item, idx) => {
         const matched = findEntByName(item.author) || picked[idx % picked.length];
         const authorName = matched?.name || String(item.author || '好友').trim();
         const cap = rollMomentCommentCap();
@@ -6329,7 +6341,7 @@
           text: String(item.text).trim(),
           loc: String(item.loc || '').trim().slice(0, 18),
           visible_to: mappedVis,
-          time: randomPastMomentTime(),
+          time: slotTimes[idx] || randomPastMomentTime(),
           likes: likesVal,
           liked: false,
           commentCap: cap,
