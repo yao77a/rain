@@ -2002,7 +2002,9 @@
       if (ch.prompt) personaLines.push(`补充说明：${applyMacros(ch.prompt, ch, u)}`);
       if (ch.personaFilterPrompt) hiddenParts.push(`【后台人设净化器约束】\n${ch.personaFilterPrompt}`);
       const phase = getCharDailyPhase(ch);
-      hiddenParts.push(`【当前时间与状态】现在是 ${dateISO()} ${nowHM()}（生活时段：${phase}，当前心情：${getCharAutoMoodLabel(ch) || '平静'}）。`);
+      const isActiveInChat = !!(chatId && (state.chats?.[chatId] || []).slice(-6).some((m) => m && m.role === 'assistant' && !m.recalled && Number(m.ts) > 0 && (Date.now() - Number(m.ts)) < 12 * 60000));
+      const curBusyLeftMin = Number(ch.busyUntil || 0) > Date.now() ? Math.ceil((Number(ch.busyUntil) - Date.now()) / 60000) : 0;
+      hiddenParts.push(`【当前时间与状态】现在是 ${dateISO()} ${nowHM()}（生活时段：${phase}，当前心情：${getCharAutoMoodLabel(ch) || '平静'}${curBusyLeftMin > 0 ? `，当前忙碌剩余约 ${curBusyLeftMin} 分钟` : ''}）。${isActiveInChat ? '你们此刻正处于连续对话中，不要无故突然借口去忙、消失或把心绪设成忙碌状态，除非剧情确实需要暂时离开并明确告别。' : ''}`);
       const cs = chatId && state.chatSettings?.[chatId];
       if (cs?.onlinePersona) personaLines.push(`线上人设：${applyMacros(cs.onlinePersona, ch, u)}`);
       if (cs?.summary) historyLines.push(`往期记忆摘要：${cs.summary}`);
