@@ -3033,9 +3033,10 @@
   function isCharBusyNow(ch, basePeekChance = 0) {
     if (!ch) return false;
     const now = Date.now();
-    const hasPendingBusyTask = Array.isArray(A.state.scheduledTasks) && A.state.scheduledTasks.some((t) => t && t.charId === ch.id && t.status === 'pending' && Number(t.dueAt) > now);
-    const moodBusy = /忙|开会|上课|开车|洗澡|工作|加班|睡觉|休息中/.test(String(ch.moodState || ''));
-    if (hasPendingBusyTask || moodBusy) {
+    const explicitBusyActive = Number(ch.busyUntil || 0) > now;
+    const hasPendingBusyTask = Array.isArray(A.state.scheduledTasks) && A.state.scheduledTasks.some((t) => t && t.charId === ch.id && t.status === 'pending' && Number(t.dueAt) > now && /忙完|回来|稍后|睡醒|下班|下课/.test(String(t.title || '')));
+    const explicitMoodBusy = /睡觉|休息中|开会中|开车中|洗澡中|正忙|勿扰/.test(String(ch.moodState || ''));
+    if (explicitBusyActive || hasPendingBusyTask || explicitMoodBusy) {
       if (basePeekChance > 0 && Math.random() < basePeekChance) return false;
       return true;
     }
@@ -3221,7 +3222,11 @@
       const ps = moodM[1].split('|').map((x) => x.trim());
       if (ps[0]) { ch.moodState = ps[0]; ch.moodCleared = false; }
       const mins = parseInt(ps[1], 10);
-      if (mins > 0) ch.busyUntil = Date.now() + mins * 60000;
+      if (mins > 0 && /睡|休息|开会|上课|开车|洗澡|忙|加班|勿扰|离开/.test(ps[0] || '')) {
+        ch.busyUntil = Date.now() + Math.min(480, mins) * 60000;
+      } else if (ps[0] && !/睡|休息|开会|上课|开车|洗澡|忙|加班|勿扰|离开/.test(ps[0])) {
+        ch.busyUntil = 0;
+      }
       text = text.replace(/\[SET_MOOD:[^\]]+\]/gi, '').trim();
     }
     const schedM = text.match(/\[SCHEDULE_EVENT:([^\]]+)\]/i);
@@ -5243,9 +5248,14 @@
           return;
         }
         if (reason === 'normal' && !aiOnly) {
-          const hasPendingBusyTask = Array.isArray(A.state.scheduledTasks) && A.state.scheduledTasks.some((t) => t && t.charId === ch.id && t.status === 'pending' && Number(t.dueAt) > Date.now());
-          const moodBusy = /忙|开会|上课|开车|洗澡|工作|加班|睡觉|休息中/.test(String(ch.moodState || '')) || A.isCharBusyAway(ch, 0.25);
-          if (hasPendingBusyTask || moodBusy) {
+          const prevNonUser = [...msgs].reverse().find((m) => m && m.role === 'assistant' && !m.recalled);
+          const lastAssistantAt = Number(prevNonUser?.ts || 0);
+          const inActiveChatWindow = !!(lastAssistantAt && (Date.now() - lastAssistantAt) < 12 * 60000);
+          const explicitBusyActive = Number(ch.busyUntil || 0) > Date.now();
+          const hasPendingBusyTask = Array.isArray(A.state.scheduledTasks) && A.state.scheduledTasks.some((t) => t && t.charId === ch.id && t.status === 'pending' && Number(t.dueAt) > Date.now() && /忙完|回来|稍后|睡醒|下班|下课/.test(String(t.title || '')));
+          const explicitMoodBusy = !inActiveChatWindow && /睡觉|休息中|开会中|开车中|洗澡中|正忙|勿扰/.test(String(ch.moodState || ''));
+          const scheduleBusy = !inActiveChatWindow && A.isCharBusyAway(ch, 0.25);
+          if (explicitBusyActive || hasPendingBusyTask || explicitMoodBusy || scheduleBusy) {
             const lastUserMsgId = [...msgs].reverse().find((m) => m.role === 'user')?.id || '';
             if (lastUserMsgId && lastUserMsgId !== cs._busyLastUserMsgId) {
               cs._busyStreak = (Number(cs._busyStreak) || 0) + 1;
@@ -10657,7 +10667,7 @@
 
   function inspectPlainReplyForHiddenAlarms(ch, plainReply, turnBatchId = '') {
     if (!ch || !plainReply) return;
-    if (/(?:睡会|补觉|睡觉了|先睡|去睡|去吃|吃饭|去洗|洗澡|开会|上课|写作业|去忙|先忙|开车|晚点回|晚安)/.test(plainReply)) {
+    if (/(?:我先|先去|得去|要去|准备去|刚要|马上去)(?:睡会|补觉|睡了|睡觉|吃饭|吃个饭|洗澡|冲个澡|开会|上课|写作业|忙|开车)|先忙了|晚点再?回你|晚安(?:啦|呀|咯|~|！|。|$)/.test(plainReply)) {
       let mins = 25;
       const hmDur = plainReply.match(/(\d+(?:\.\d+)?)\s*(?:个)?小时/);
       const mmDur = plainReply.match(/(\d+(?:\.\d+)?)\s*分钟/);
